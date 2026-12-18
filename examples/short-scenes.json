@@ -1,0 +1,67 @@
+{
+ "_note": "Two bars of a 9:16 Short. Times come from beats.json (cut song, so they start at 0): each shot starts on a bar, words and bumps land on beats. Render: node tools/render.mjs short-scenes.json short.mp4 --audio song-cut.mp3",
+ "frame": [
+  1080,
+  1920
+ ],
+ "scenes": [
+  {
+   "type": "shot",
+   "start": 0,
+   "end": 2.793,
+   "video": "clips/kitchen-test.mp4",
+   "img": "stills/A-kitchen-v2.png",
+   "focus": [
+    0.7,
+    0.5
+   ],
+   "push": [
+    1.0,
+    1.05
+   ],
+   "out": 0.22,
+   "line": {
+    "text": "Chat let's build an app",
+    "y": 0.74,
+    "words": [
+     0.05,
+     0.698,
+     0.878,
+     1.387,
+     2.095
+    ]
+   },
+   "hits": [
+    0.698,
+    1.387,
+    2.095
+   ]
+  },
+  {
+   "type": "shot",
+   "start": 2.793,
+   "end": 5.567,
+   "img": "stills/B-laundromat-v2.png",
+   "focus": [
+    0.55,
+    0.5
+   ],
+   "punch": 0.28,
+   "line": {
+    "text": "No a dating app",
+    "y": 0.74,
+    "words": [
+     0.0,
+     0.649,
+     1.347,
+     2.076
+    ]
+   },
+   "hits": [
+    0.649,
+    1.347,
+    2.076
+   ]
+  }
+ ]
+}

@@ -15,6 +15,7 @@ from the repo root to check selected prerequisites without requests or generatio
 
 | Tool | What it does |
 |---|---|
+| `beats.py <song.mp3>` | Finds the song's tempo, every beat, the first beat of each bar and the 12 hardest hits, and writes `beats.json`. `--from` and `--to` pick a stretch. Put its times straight into `scenes.json`, so cuts land on bars and small moves on beats. Only needs ffmpeg. |
 | `voice.py <film folder>` | Previews missing takes by default. Add `--yes` to generate with ElevenLabs, local Kokoro, or an OpenAI-compatible server; `--provider` overrides configuration. Produces the same `rough.mp3` and `timing.json`. `--redo 7`, `--redo 1,3`, or `--redo all` regenerates selected takes. SFX uses local files or separately selected ElevenLabs. |
 | `music.py <film folder>` | Cuts the song in `lines.json` → `music` into pieces pinned to line numbers (rewind, silence, drop on a downbeat) and writes `mix.mp3` and `music-only.mp3`. |
 | `mix.py` | The final App Shells sound mix: every layer (voice, room sound, whips, thuds) placed in seconds. Copy it per film. It mixes in batches of 60 with `-t END`, because one huge mix hangs or cuts off the end. |
@@ -41,8 +42,8 @@ The `lines.json` shape is in `examples/lines.json`: a cast (voice id, stability,
 
 | Tool | What it does |
 |---|---|
-| `stage.html` | The film's stage: every scene type is a `build` and a `seek(t)` function, drawn at 1920x1080. App Shells scene types: `film`, `argue`, `stamp`, `slop`, `chat`, `suit`, `search`, `wall`, `vibe`, `stash`, `apps`, `wash`, `salon`, `finale`, plus a reusable `panelClick`. Add new scene types per film. |
-| `render.mjs <scenes.json> <out.mp4>` | Renders the stage frame by frame in 3 headless Chromes and encodes at low priority (a full-speed encode once crashed the Mac). Options: `--from`, `--to`, `--fps`, `--workers`, `--audio`. Set `LD_SCRATCH` to a roomy drive. |
+| `stage.html` | The film's stage: every scene type is a `build` and a `seek(t)` function, drawn at 1920x1080. App Shells scene types: `film`, `argue`, `stamp`, `slop`, `chat`, `suit`, `search`, `wall`, `vibe`, `stash`, `apps`, `wash`, `salon`, `finale`, plus a reusable `panelClick`. Add new scene types per film. These are drawn for 1920x1080. The `shot` scene fits any frame: one still or clip with a push-in cut, word-by-word type, UI that pops in, and bumps on the beat. Use it for Shorts. |
+| `render.mjs <scenes.json> <out.mp4>` | Renders the stage frame by frame in 3 headless Chromes and encodes at low priority (a full-speed encode once crashed the Mac). Options: `--from`, `--to`, `--fps`, `--workers`, `--audio`, `--frame 1080x1920` (or `"frame": [1080, 1920]` in `scenes.json`) for 9:16. Set `LD_SCRATCH` to a roomy drive. |
 | `join.sh <mix.mp3> <out.mp4>` | Joins the rendered parts in order and adds the mix. Edit the part list per film. |
 
 Render each beat as its own part (`renders/part-wash-v16.mp4`), so one change never re-renders the whole film.

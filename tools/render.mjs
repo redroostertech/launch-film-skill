@@ -1,5 +1,5 @@
 // Render the launch demo stage frame by frame in several headless Chromes, then add the audio.
-//   node render.mjs <scenes.json> <out.mp4> [--from 0] [--to 6.5] [--fps 60] [--workers 3] [--audio mix.mp3]
+//   node render.mjs <scenes.json> <out.mp4> [--from 0] [--to 6.5] [--fps 60] [--workers 3] [--audio mix.mp3] [--frame 1080x1920]
 // scenes.json: {"scenes": [{"type": "hook", "start": 0, "end": 6.45, ...}]}; picture paths are relative to its folder.
 // Workers default to 3 and the encode runs at low priority (the Mac crashed under a full-speed encode, 12-03).
 import { spawn } from 'node:child_process';
@@ -16,7 +16,10 @@ const raw = fs.readFileSync(specPath, 'utf8');
 // Relative picture paths become file:// URLs.
 const spec = JSON.parse(raw, (k, v) => (typeof v === 'string' && /\.(png|jpe?g|webp|svg|mp4|mov)$|^art\/(icon|sparkle|ai3d)$|^clips-k4\/[\w-]+$/i.test(v) && !v.startsWith('file:') ? 'file://' + path.resolve(dir, v) : v));
 const to = +opt('to', Math.max(...spec.scenes.map((s) => s.end)));
-const W = 1920, H = 1080, total = Math.round((to - from) * fps);
+// Frame size: --frame 1080x1920, or "frame": [1080, 1920] in scenes.json (a 9:16 Short). Default 1920x1080.
+const [W, H] = (opt('frame') ?? (spec.frame ? spec.frame.join('x') : '1920x1080')).split('x').map(Number);
+spec.frame = [W, H];
+const total = Math.round((to - from) * fps);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const stage = 'file://' + path.join(here, 'stage.html');
 // Frames are big: set LD_SCRATCH to a roomy drive if the main disk is tight.

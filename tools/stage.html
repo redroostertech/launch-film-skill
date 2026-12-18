@@ -30,7 +30,7 @@
 <svg width="0" height="0" style="position:absolute"><filter id="smear" x="-10%" width="120%" y="0" height="100%"><feGaussianBlur id="smearBlur" stdDeviation="0 0" /></filter></svg>
 <div id="stage"></div>
 <script>
-const W = 1920, H = 1080;
+let W = 1920, H = 1080;  // changed by "frame" in scenes.json
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const lerp = (a, b, k) => a + (b - a) * k;
 // Slow-fast-slow, the way the reference moves (measured about 0.45 s).
@@ -693,8 +693,51 @@ scenes.finale = {
     s.L.forEach((l) => l.draw(t)); await Promise.all(waits); },
 };
 
+// ---------- Scene: shot. One film shot (still or clip) for Short mode, in any frame (16:9 or 9:16). ----------
+// The App Shells scenes above are drawn for 1920x1080 only. This one reads W and H, so a Short can be 1080x1920.
+// spec: {type: "shot", start, end, img | video, focus: [0.5, 0.45], push: [1.0, 1.06], punch: 0.28,
+//        line: {text, at, y: 0.8, size: 64, color, words: [t, t, ...]}, ui: [{img, at, x, y, w, from: "up"}], hits: [t], out: 0.22}
+// punch: comes in rushing forward (the push-in cut). hits: tiny bumps on the beat. out: rushes into the next shot.
+// Times inside are seconds from the scene's start. Words land at line.words[i] (put them on beats), else 0.09 s apart.
+scenes.shot = {
+  build(s, root) {
+    root.style.background = '#000'; root.style.overflow = 'hidden';
+    s.cam = el('div', `left:0;top:0;width:${W}px;height:${H}px;transform-origin:50% 50%`, root);
+    const [fx, fy] = s.focus ?? [0.5, 0.5], fit = `left:0;top:0;width:${W}px;height:${H}px;object-fit:cover;object-position:${fx * 100}% ${fy * 100}%`;
+    if (s.video) { s.v = el('video', fit, s.cam); s.v.muted = true; s.v.preload = 'auto'; s.v.playsInline = true; s.v.src = s.video; }
+    else s.im = el('img', fit, s.cam, s.img);
+    el('div', `inset:0;background:linear-gradient(to top,rgba(0,0,0,.5),rgba(0,0,0,0) 38%)`, root);
+    s.u = (s.ui ?? []).map((u) => el('img', `left:${u.x * W}px;top:${u.y * H}px;width:${u.w * W}px;filter:drop-shadow(0 24px 50px rgba(0,0,0,.35));transform-origin:50% 50%`, root, u.img));
+    if (s.line) {
+      const L = s.line, size = L.size ?? Math.round(Math.min(W, H) * 0.06);
+      s.ln = el('div', `left:${W * 0.07}px;width:${W * 0.86}px;text-align:center;top:${(L.y ?? 0.8) * H - size * 0.84}px;color:${L.color ?? '#fff'};font-size:${size}px;line-height:1.05;font-weight:500;letter-spacing:-.025em;text-shadow:0 1px 14px rgba(0,0,0,.4)`, root);
+      s.w = L.text.split(' ').map((w) => { const sp = document.createElement('span'); sp.textContent = w; sp.style.cssText = 'display:inline-block;margin:0 .12em'; s.ln.append(sp); return sp; });
+    }
+  },
+  async seek(s, t0) {
+    const t = t0 - s.start, len = s.end - s.start, waits = [];
+    const [z0, z1] = s.push ?? [1.0, 1.06], p = s.punch ?? 0, o = s.out ?? 0;
+    const inK = p ? OUTOF(ramp(t, 0, p)) : 1, outK = o ? INTO(ramp(t, len - o, o)) : 0;
+    const bump = (s.hits ?? []).reduce((x, h) => x + dent(t, h, 0.012), 0);
+    const z = lerp(z0, z1, clamp(t / len)) * lerp(1.14, 1, inK) * lerp(1, 1.5, outK) * (1 + bump);
+    s.cam.style.transform = `scale(${z.toFixed(4)})`;
+    const blur = (1 - inK) * 10 + outK * 14; s.cam.style.filter = blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : 'none';
+    if (s.v && s.v.duration) {
+      const vt = clamp(t, 0, s.v.duration - 0.05);
+      if (Math.abs(s.v.currentTime - vt) > 0.001) waits.push(new Promise((r) => { const d = () => { s.v.removeEventListener('seeked', d); r(); }; s.v.addEventListener('seeked', d); setTimeout(d, 3000); s.v.currentTime = vt; }));
+    }
+    (s.ui ?? []).forEach((u, i) => { const k = OPEN(ramp(t, u.at, 0.32)), e = s.u[i], dy = u.from === 'down' ? -1 : 1;
+      e.style.opacity = k.toFixed(2); e.style.transform = `translateY(${((1 - k) * H * 0.06 * dy).toFixed(1)}px) scale(${(lerp(0.92, 1, k) - dent(t, u.at + 0.32, 0.03)).toFixed(4)})`; });
+    if (s.w) s.w.forEach((sp, i) => { const at = s.line.words?.[i] ?? (s.line.at ?? 0.1) + i * 0.09, k = OPEN(ramp(t, at, 0.22));
+      sp.style.opacity = k.toFixed(2); sp.style.transform = `translateY(${((1 - k) * 18).toFixed(1)}px)`; sp.style.filter = k < 1 ? `blur(${((1 - k) * 6).toFixed(1)}px)` : 'none'; });
+    await Promise.all(waits);
+  },
+};
+
 window.setup = async (s, size = {}) => {
   spec = s; stage = document.getElementById('stage');
+  // Frame size: "frame": [1080, 1920] in scenes.json makes a 9:16 Short. Only the "shot" scene and new scenes that read W and H fit other frames.
+  if (spec.frame) { [W, H] = spec.frame; stage.style.width = W + 'px'; stage.style.height = H + 'px'; }
   for (const sc of spec.scenes) {
     const root = document.createElement('div'); root.style.cssText = 'position:absolute;inset:0;display:none';
     stage.append(root); sc.root = root; scenes[sc.type].build(sc, root);

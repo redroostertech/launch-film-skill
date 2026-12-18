@@ -1,178 +1,117 @@
 # launch-film
 
-**A Codex and Claude Code skill for making a product launch film:** real-looking film shots, your real app UI acting on them, voices, music and sound.
+**A Claude Code and Codex skill for making product launch videos:** real-looking film shots, your real app UI acting on them, voices, music and sound.
 It's the process behind the [App Shells](https://appshells.com) launch film (75 s, 16:9). Press "Watch demo" there to see the whole thing.
 
 ![The first six seconds of the App Shells launch film](docs/hook.gif)
 
 It cost about **$22** in AI photos and clips, and took 6 days and 18 cuts.
-This repo is everything we learned, written as a shared skill so Codex or Claude Code can make the next one with you. The original App Shells examples remain included.
+This repo is everything we learned, written as a skill so your agent can make the next one with you, one step at a time.
+
+## Three sizes
+
+The skill asks which size you want first.
+
+| | Length | Sound | Cost | Time |
+|---|---|---|---|---|
+| **Short** | 15–30 s | Music and sound effects | about $0–5 | about a day |
+| **Short with voice** | 15–30 s | Music and 2–4 spoken lines | about $3–8 | 1–2 days |
+| **Film** | 60–90 s | Voices, music and sound | about $22 | about a week |
+
+Shorts are cut to the beat of your song (`tools/beats.py` finds it) and render in 9:16 for Reels, TikTok and Threads, or 16:9 for your site.
+A Film tells the whole story, like the App Shells one.
 
 ---
 
 ## Set up
 
-### 1. Install for your agent
+### Step 1. Pick your services and get a key from each
+
+| Service | What it makes | Where the key is | Cost |
+|---|---|---|---|
+| [ElevenLabs](https://elevenlabs.io) | Voices and sound effects | Settings → API keys | A Starter plan is enough. The whole film used about 2,400 credits. |
+| [fal.ai](https://fal.ai) | Video clips (Kling 4.0) | Dashboard → Keys. Add $10 to $20 of credit under Billing. | $0.235 a second, so a 4 s clip is $0.94 |
+| [OpenRouter](https://openrouter.ai) | Photos (Gemini 3 Pro Image) | Settings → Keys. Set a credit limit on the key. | About $0.14 a photo |
+
+Other choices: **Kokoro** makes voices for free on your own Mac (no acting tags), and **Runway** can make the clips instead of fal.
+A Short with no voices doesn't need ElevenLabs at all. See [the provider guide](reference/providers.md).
+
+If fal or Runway is connected to your agent as a tool, the skill uses that and you don't need its key.
+Runway's connected tool and Runway's API are billed separately, so the skill never switches between them without asking.
+
+### Step 2. Get the tools on your Mac
+
+You need Google Chrome, Python 3.10 or newer, and these from [Homebrew](https://brew.sh):
 
 ```bash
-mkdir -p ~/Developer
+brew install ffmpeg node python
+```
+
+### Step 3. Install the skill
+
+```bash
 git clone https://github.com/subbieworld/launch-film-skill.git ~/Developer/launch-film-skill
 cd ~/Developer/launch-film-skill
-```
-
-For **Codex**:
-
-```bash
-mkdir -p ~/.codex/skills
-ln -s ~/Developer/launch-film-skill ~/.codex/skills/launch-film
-```
-
-For **Claude Code**:
-
-```bash
-mkdir -p ~/.claude/skills
-ln -s ~/Developer/launch-film-skill ~/.claude/skills/launch-film
-```
-
-Use one checkout for both agents. Do not overwrite an existing skill link. Codex
-metadata lives in `agents/openai.yaml`; `SKILL.md`, references and tools are shared.
-In Codex, invoke `$launch-film`; in Claude Code, ask for a launch film or use the
-installed skill. Start a new session if your client does not discover it immediately.
-
-### 2. Choose providers
-
-| Work | Choices | Access |
-|---|---|---|
-| Speech | ElevenLabs, local Kokoro, other OpenAI-compatible speech server | API key for hosted services; local Kokoro normally needs none |
-| Video | fal.ai or Runway | Connected tools when available, or explicit API credentials |
-| Photos | Existing OpenRouter helper, or your selected image tool | Only the selected service needs credentials |
-| Sound effects | Local audio files or ElevenLabs | Configured separately from speech |
-
-Read **[provider setup and examples](reference/providers.md)** for JSON settings,
-commands, supported model limits and local Kokoro setup. Installing the skill does
-not start services, generate media, or purchase credits. Connecting fal/Runway to
-ChatGPT does not provide a Python API key; the skill discovers connected tools
-and uses them where sufficient.
-
-**Runway billing matters:** connected tools use your Runway account credits.
-`tools/video.py --provider runway` uses the **separate Runway developer API** and
-`RUNWAYML_API_SECRET`. Do not use it expecting to spend subscription credits.
-
-### 3. Install only the tools you need
-
-Run the following commands from the repository root (`~/Developer/launch-film-skill`).
-For the Python media helpers, use Python 3.10+ and ffmpeg (which includes ffprobe):
-
-```bash
-brew install ffmpeg python
-```
-
-Check `python3 --version`. If your shell still selects Apple's older Python, use
-your installed `python3.11` (or another 3.10+ interpreter) in the commands below.
-No Python packages or virtual environment are required for the provider helpers.
-
-For local page recording and the bundled HTML renderer, also install Node and
-Google Chrome, then install the renderer dependencies:
-
-```bash
-brew install node
 npm --prefix tools install
-```
-
-For script API credentials, copy the template once without replacing existing keys:
-
-```bash
 cp -n tools/.env.example tools/.env
 ```
 
-Add only selected provider keys to `tools/.env`, or use environment variables.
-Never paste keys into chat. `.env` is ignored by Git.
-
-```dotenv
-FAL_KEY=
-ELEVENLABS_API_KEY=
-RUNWAYML_API_SECRET=
-OPENROUTER_IMAGE_KEY=
-KOKORO_BASE_URL=http://localhost:8880/v1
-KOKORO_API_KEY=
-TTS_BASE_URL=
-TTS_API_KEY=
-```
-
-The optional cut-out helpers use Apple Vision and require macOS. Build them only
-if the film needs cut-outs, from `tools/`:
+Then link it for your agent. **Claude Code:**
 
 ```bash
-swiftc -O matte.swift -o matte
-swiftc -O cutout.swift -o cutout
-swiftc -O heads.swift -o heads
+mkdir -p ~/.claude/skills && ln -s ~/Developer/launch-film-skill ~/.claude/skills/launch-film
 ```
 
-### 4. Check setup and preview a first project
-
-For local Kokoro speech and connected fal video:
+**Codex:**
 
 ```bash
-python3 tools/check_setup.py --speech kokoro --video fal --transport connected
+mkdir -p ~/.codex/skills && ln -s ~/Developer/launch-film-skill ~/.codex/skills/launch-film
 ```
 
-The check does not contact services or spend credits. For script-based video use
-`--transport api`; it checks that the selected key is configured without printing
-it. It does not verify account access, model availability or that Kokoro is running.
+### Step 4. Add your keys
 
-Create a separate film folder and copy the starter configuration:
+Open `tools/.env` in a text editor and paste only the keys you need after the `=` signs. Never paste a key into a chat.
+`.env` is in `.gitignore`, so your keys never get committed.
+
+### Step 5. Build the free cut-out tools (once)
+
+These cut people out of each frame so text and UI can sit behind them. They use Apple Vision on your Mac. Run this in the `tools` folder:
 
 ```bash
-mkdir -p ~/Movies/launch-film-demo/clips ~/Movies/launch-film-demo/stills
-cp -n examples/lines-kokoro.json ~/Movies/launch-film-demo/lines.json
-cp -n examples/prompts-providers.json ~/Movies/launch-film-demo/clips/prompts.json
-python3 tools/voice.py ~/Movies/launch-film-demo
-python3 tools/video.py ~/Movies/launch-film-demo/clips/prompts.json approach-v1
+swiftc -O matte.swift -o matte && swiftc -O cutout.swift -o cutout && swiftc -O heads.swift -o heads
 ```
 
-These previews work without credentials or a running speech server. Before actual
-video generation, put your approved frame at `stills/approach.png` in that film
-folder. Before speech generation, start Kokoro as described in the provider guide.
-The starter voice is configured for Kokoro; add a provider-specific cast voice
-before switching to ElevenLabs or another speech engine.
-
-For an existing film, select its configured providers:
+### Step 6. Check it
 
 ```bash
-# Voice provider is configured in the film's lines.json:
-python3 tools/voice.py /path/to/film --provider kokoro
-# Compare routes using examples/prompts-providers.json as a starting point:
-python3 tools/video.py /path/to/film/clips/prompts.json approach-v1 --provider fal
-python3 tools/video.py /path/to/film/clips/prompts.json approach-v1 --provider runway
+python3 tools/check_setup.py --speech elevenlabs --video fal
 ```
 
-These commands preview without generation or output writes, including when all takes are already cached. Add `--yes` only when ready to execute
-the selected takes (or rebuild a cached voice mix). Required local tools and keys are checked before submission. Video jobs save their IDs immediately; use `--resume` after an
-interrupted wait/download instead of paying for the same clip again. Voice files
-retain the original `rough.mp3`/`timing.json` editing workflow across providers.
+It tells you what's missing. It doesn't contact any service or spend anything.
 
-### 5. Ask your agent
+### Step 7. Ask your agent
 
-> Use $launch-film to make a launch film for my app. Here is the website and a
-> reference I like. Use local Kokoro for voice and my connected fal account for
-> motion; show the expected generation cost first.
+> Make a launch video for my app. Here's my website and a launch video I love: …
 
-The skill preserves your approved creative direction and budget. The App Shells
-recipe below is a worked example, not a requirement that every film use the same
-voices, pacing, UI style or soundtrack.
-
-### Check the adapters without paid calls
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-Remote calls are mocked; the audio integration test uses ffmpeg/ffprobe locally.
-Live provider quality and account access must be checked separately.
+In Codex, start with `$launch-film`. The skill asks which size you want, shows you the cost before anything is paid for,
+and waits for your yes at every step. The voice and clip tools only show what they'd make until you say yes.
 
 ---
 
-## How a film gets made
+## Our moves
+
+These moves from the App Shells film are the style. [All 16, with why each one works →](reference/moves.md)
+
+| | | |
+|---|---|---|
+| ![The push-in cut](docs/moves/push-in.gif) | ![The UI changes the scene](docs/moves/ui-changes-the-scene.gif) | ![The object is the tool](docs/moves/object-is-the-tool.gif) |
+| The push-in cut | The UI changes the scene | The object is the tool |
+| ![The countdown](docs/moves/countdown.gif) | ![The payoff](docs/moves/payoff.gif) | ![The crowd becomes the icon](docs/moves/crowd-to-icon.gif) |
+| The countdown | The payoff | The crowd becomes the icon |
+
+---
+
+## How the Film gets made
 
 ### 1. Script first, before any pictures
 
@@ -184,7 +123,7 @@ Real people say the problem in their own words, then each tool answers in two or
 
 ### 2. Voices, then music
 
-In the original film, three characters and a narrator came from ElevenLabs, acted with tags like `[excited]` and `[flat, tired]`. Then you pick the song, because it sets the pace. Every picture is timed to the finished sound.
+Three characters and a narrator from ElevenLabs, acted with tags like `[excited]` and `[flat, tired]`. Then you pick the song, because it sets the pace. Every picture is timed to the finished sound.
 
 ### 3. Photos of every scene first
 
@@ -232,14 +171,16 @@ Every cut pushes forward into the next shot, and there's no silence. Export a 25
 
 | | |
 |---|---|
-| [`SKILL.md`](SKILL.md) | Shared Codex/Claude production workflow and provider routing |
-| [`agents/openai.yaml`](agents/openai.yaml) | Codex display metadata and invocation prompt |
-| [`reference/providers.md`](reference/providers.md) | Speech/video provider configuration, billing routes and resume behavior |
-| [`reference/original-workflow.md`](reference/original-workflow.md) | Original App Shells workflow and Mel’s creative notes |
+| [`SKILL.md`](SKILL.md) | The process step by step: the three sizes, what to approve, the look, the costs, how to read feedback, and the checks before showing a cut |
+| [`reference/short.md`](reference/short.md) | Short and Short with voice: the 8-bar plan, cutting to the beat, 9:16 |
+| [`reference/moves.md`](reference/moves.md) | Our 16 moves, with a GIF of each |
+| [`reference/providers.md`](reference/providers.md) | Voice and clip services: settings, billing, picking up a cut-off job |
 | [`reference/app-shells-film.md`](reference/app-shells-film.md) | The App Shells film beat by beat, with what got rejected and what landed |
 | [`reference/prompts.md`](reference/prompts.md) | The photo, fix-edit and clip prompt shapes that worked |
 | [`reference/tools.md`](reference/tools.md) | How to run each tool |
-| [`tools/`](tools) | Voices, music cutting, photos, clips, page recording, cut-outs, the HTML stage, the frame-by-frame renderer and the sound mix |
+| [`tools/`](tools) | Voices, beats, music cutting, photos, clips, page recording, cut-outs, the HTML stage, the frame-by-frame renderer (16:9 or 9:16) and the sound mix |
+| [`tests/`](tests) | `python3 -m unittest discover -s tests` checks the tools without spending anything |
+| [`agents/openai.yaml`](agents/openai.yaml) | Codex's name and prompt for the skill |
 | [`examples/`](examples) | The approved script, the voice lines, clip prompts, a photo record and one scene file |
 
 ## What the App Shells film cost
@@ -251,4 +192,4 @@ Every cut pushes forward into the next shot, and there's no silence. Export a 25
 | Voices and sound (ElevenLabs) | 50 takes | about 2,400 credits |
 | Cut-outs, 3D, renders | | free |
 
-Made by [Subbie World](https://github.com/subbieworld). MIT license.
+Made by [Subbie World](https://github.com/subbieworld). Codex support and the voice and clip service choices are by [Michael Westbrooks](https://github.com/redroostertech). MIT license.
